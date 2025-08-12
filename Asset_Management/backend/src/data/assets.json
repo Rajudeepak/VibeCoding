@@ -1,0 +1,79 @@
+[
+  {
+    "id": 1,
+    "assetTag": "LT-001",
+    "type": "Laptop",
+    "model": "Dell XPS 15",
+    "status": "Assigned",
+    "assignedTo": "John Doe",
+    "purchaseDate": "2022-01-15",
+    "warrantyEndDate": "2025-01-14",
+    "location": "Building A, Floor 2"
+  },
+  {
+    "id": 2,
+    "assetTag": "LT-002",
+    "type": "Laptop",
+    "model": "MacBook Pro 16",
+    "status": "In Stock",
+    "assignedTo": null,
+    "purchaseDate": "2022-03-20",
+    "warrantyEndDate": "2025-03-19",
+    "location": "IT Storage Room"
+  },
+  {
+    "id": 3,
+    "assetTag": "DSK-001",
+    "type": "Desktop",
+    "model": "HP EliteDesk",
+    "status": "Assigned",
+    "assignedTo": "Jane Smith",
+    "purchaseDate": "2021-11-10",
+    "warrantyEndDate": "2024-11-09",
+    "location": "Building B, Floor 1"
+  },
+  {
+    "id": 4,
+    "assetTag": "MON-001",
+    "type": "Monitor",
+    "model": "Dell UltraSharp U2721DE",
+    "status": "Assigned",
+    "assignedTo": "John Doe",
+    "purchaseDate": "2022-01-15",
+    "warrantyEndDate": "2025-01-14",
+    "location": "Building A, Floor 2"
+  },
+  {
+    "id": 5,
+    "assetTag": "SRV-001",
+    "type": "Server",
+    "model": "HPE ProLiant DL380",
+    "status": "In Stock",
+    "assignedTo": null,
+    "purchaseDate": "2020-05-30",
+    "warrantyEndDate": "2025-05-29",
+    "location": "Data Center, Rack 4"
+  },
+  {
+    "id": 6,
+    "assetTag": "LT-003",
+    "type": "Laptop",
+    "model": "Lenovo ThinkPad X1",
+    "status": "Needs Repair",
+    "assignedTo": "IT Department",
+    "purchaseDate": "2021-08-01",
+    "warrantyEndDate": "2024-07-31",
+    "location": "IT Repair Bench"
+  },
+  {
+    "id": 7,
+    "assetTag": "PRN-001",
+    "type": "Printer",
+    "model": "HP LaserJet Pro",
+    "status": "In Stock",
+    "assignedTo": null,
+    "purchaseDate": "2022-06-12",
+    "warrantyEndDate": "2024-06-11",
+    "location": "IT Storage Room"
+  }
+]
