@@ -8,20 +8,12 @@ import AssetCharts from '../components/dashboard/AssetCharts';
 
 const DashboardPage = () => {
   const [assets, setAssets] = useState([]);
-  const [chartAssets, setChartAssets] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [groupBy, setGroupBy] = useState(''); // '' (none), 'type', or 'status'
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [sortBy, setSortBy] = useState('purchaseDate');
-  const [sortOrder, setSortOrder] = useState('desc');
-  const [refreshKey, setRefreshKey] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -31,61 +23,41 @@ const DashboardPage = () => {
     }
   }, []);
 
-  // Debounce search term to avoid making API calls on every keystroke
-  useEffect(() => {
-    const timerId = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      setCurrentPage(1); // Reset to first page on new search
-    }, 300);
+  const fetchData = useCallback(async () => {
+    try {
+      const params = {};
+      if (searchTerm) {
+        params.search = searchTerm;
+      }
 
-    return () => {
-      clearTimeout(timerId);
-    };
-  }, [searchTerm]);
-
-  // Fetch overview data (for stats cards and charts) on mount and refresh
-  useEffect(() => {
-    const fetchOverviewData = async () => {
-      setIsLoading(true);
-      try {
-        // For charts and stats, we get all assets, filtered by the search term
-        const [chartResponse, statsResponse] = await Promise.all([
-          getAssets({ limit: 0, search: debouncedSearchTerm }),
+      // When searching, only update the assets list.
+      // Otherwise, fetch both assets and the total stats.
+      if (searchTerm) {
+        const assetsResponse = await getAssets(params);
+        setAssets(assetsResponse.data);
+      } else {
+        const [assetsResponse, statsResponse] = await Promise.all([
+          getAssets(params),
           getStats(),
         ]);
-
-        setChartAssets(chartResponse.data.assets || []);
+        setAssets(assetsResponse.data);
         setStats(statsResponse.data);
-      } catch (err) {
-        console.error("Failed to fetch overview data:", err);
-        setChartAssets([]);
-        setStats(null);
       }
-      // We set loading to false after the list has also loaded.
-    };
+    } catch (err) {
+      console.error("Failed to fetch dashboard data:", err);
+    }
+  }, [searchTerm]); // Re-fetch when searchTerm changes
 
-    fetchOverviewData();
-  }, [debouncedSearchTerm, refreshKey]);
-
-  // Fetch the paginated and sorted asset list for the table.
   useEffect(() => {
-    const fetchAssetList = async () => {
-      setIsLoading(true);
-      try {
-        const listParams = { page: currentPage, limit: 10, sortBy, sortOrder, search: debouncedSearchTerm };
-        const listResponse = await getAssets(listParams);
-        setAssets(listResponse.data.assets || []);
-        setTotalPages(listResponse.data.totalPages || 1);
-      } catch (err) {
-        console.error("Failed to fetch asset list:", err);
-        setAssets([]);
-        setTotalPages(1);
-      }
-      setIsLoading(false);
-    };
-    
-    fetchAssetList();
-  }, [currentPage, sortBy, sortOrder, debouncedSearchTerm, refreshKey]);
+    // Debounce the search input to avoid excessive API calls
+    const delayDebounceFn = setTimeout(() => {
+      fetchData();
+    }, 300); // 300ms delay
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm, fetchData]);
+
+
 
   const handleLogout = () => {
     localStorage.removeItem('userInfo');
@@ -109,8 +81,7 @@ const DashboardPage = () => {
       } else {
         await createAsset(assetData);
       }
-      // Trigger a data refresh
-      setRefreshKey(oldKey => oldKey + 1);
+      fetchData(); // Refresh all data
       handleCloseModal();
     } catch (error) {
       console.error('Failed to save asset:', error);
@@ -121,30 +92,10 @@ const DashboardPage = () => {
     if (window.confirm('Are you sure you want to delete this asset?')) {
       try {
         await deleteAsset(assetId);
-        // Trigger a data refresh by changing the key
-        setRefreshKey(oldKey => oldKey + 1);
+        fetchData(); // Refresh all data
       } catch (error) {
         console.error('Failed to delete asset:', error);
       }
-    }
-  };
-
-  const handleSort = (newSortBy) => {
-    if (sortBy === newSortBy) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortBy(newSortBy);
-      setSortOrder('desc');
-    }
-    // Reset to first page when sort changes
-    if (currentPage !== 1) {
-      setCurrentPage(1);
-    }
-  };
-
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
     }
   };
 
@@ -178,14 +129,8 @@ const DashboardPage = () => {
       </header>
       <main>
         <div className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-          {isLoading ? (
-            <div className="text-center py-10">
-              <p className="text-gray-500">Loading dashboard...</p>
-            </div>
-          ) : (
-            <>
           <SummaryCards stats={stats} />
-          <AssetCharts assets={chartAssets} />
+          <AssetCharts assets={assets} />
           <div className="mt-6 px-4 py-6 sm:px-0">
             <div className="bg-white p-4 rounded-lg shadow-md mb-6 flex flex-col sm:flex-row justify-between items-center gap-4">
               <input
@@ -205,32 +150,10 @@ const DashboardPage = () => {
             <AssetList
               assets={assets}
               groupBy={groupBy}
-              onSort={handleSort}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
               onEdit={handleOpenModal}
               onDelete={handleDeleteAsset}
             />
-            <div className="flex justify-center items-center mt-6 space-x-4">
-              <button
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="px-4 py-2 bg-gray-300 text-gray-800 rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <span className="text-gray-700">Page {currentPage} of {totalPages}</span>
-              <button
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages || totalPages === 0}
-                className="px-4 py-2 bg-gray-300 text-gray-800 rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </div>
           </div>
-            </>
-          )}
         </div>
       </main>
       {isModalOpen && (
