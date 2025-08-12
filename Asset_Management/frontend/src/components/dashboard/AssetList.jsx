@@ -7,7 +7,8 @@ const TableHeader = () => (
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
+      <th scope="col" className="px-6 py-3 t
+      ext-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
       <th scope="col" className="relative px-6 py-3">
         <span className="sr-only">Actions</span>
       </th>
