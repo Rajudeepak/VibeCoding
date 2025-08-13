@@ -1,4 +1,5 @@
 import Asset from '../models/Asset.js';
+import { Parser } from 'json2csv';
 
 /**
  * @desc    Get all assets for an organization with pagination and search
@@ -45,6 +46,51 @@ export const getAssets = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ message: 'Server Error' });
+  }
+};
+
+/**
+ * @desc    Export assets to CSV
+ * @route   GET /api/assets/export
+ * @access  Private
+ */
+export const exportAssets = async (req, res) => {
+  try {
+    const organizationId = req.user.organization;
+    const { search } = req.query;
+
+    const query = { organization: organizationId };
+
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
+      query.$or = [
+        { assetTag: searchRegex },
+        { type: searchRegex },
+        { model: searchRegex },
+        { status: searchRegex },
+        { assignedTo: searchRegex },
+      ];
+    }
+
+    // Fetch all matching assets, no pagination, and convert to plain JS objects
+    const assets = await Asset.find(query).sort({ createdAt: -1 }).lean();
+
+    if (assets.length === 0) {
+      return res.status(404).json({ message: 'No assets found to export.' });
+    }
+
+    const fields = ['assetTag', 'type', 'model', 'status', 'assignedTo', 'purchaseDate', 'createdAt', 'updatedAt'];
+    const opts = { fields };
+    
+    const parser = new Parser(opts);
+    const csv = parser.parse(assets);
+
+    res.header('Content-Type', 'text/csv');
+    res.attachment('assets-export.csv');
+    res.send(csv);
+  } catch (error) {
+    console.error('Error exporting assets:', error);
     res.status(500).json({ message: 'Server Error' });
   }
 };

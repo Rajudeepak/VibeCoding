@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getAssets, getStats, createAsset, updateAsset, deleteAsset } from '../services/api';
+import { getAssets, getStats, createAsset, updateAsset, deleteAsset, exportAssets } from '../services/api';
 import AssetList from '../components/dashboard/AssetList';
 import AssetFormModal from '../components/dashboard/AssetFormModal';
 import SummaryCards from '../components/dashboard/SummaryCards';
@@ -12,6 +12,7 @@ const DashboardPage = () => {
   const [chartAssets, setChartAssets] = useState([]); // Separate state for charts
   const [stats, setStats] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
@@ -138,6 +139,34 @@ const DashboardPage = () => {
     }
   };
 
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const response = await exportAssets({ search: debouncedSearchTerm });
+      
+      // Create a blob from the CSV data
+      const blob = new Blob([response.data], { type: 'text/csv' });
+      
+      // Create a link to download it
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const fileName = `assets-export-${new Date().toISOString().split('T')[0]}.csv`;
+      link.setAttribute('download', fileName);
+      
+      // Append to the document, click, and remove
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Failed to export assets:', error);
+      alert('Could not export data. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-gray-100">
       <header className="bg-white shadow-sm">
@@ -202,13 +231,21 @@ const DashboardPage = () => {
                         className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                       />
                     </div>
-                    <div className="flex items-center">
-                      <span className="text-sm font-medium text-gray-700 mr-3">Group by:</span>
-                      <span className="relative z-0 inline-flex shadow-sm rounded-md">
-                        <button onClick={() => setGroupBy('')} type="button" className={`relative inline-flex items-center px-4 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium ${!groupBy ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>None</button>
-                        <button onClick={() => setGroupBy('type')} type="button" className={`-ml-px relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium ${groupBy === 'type' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>Type</button>
-                        <button onClick={() => setGroupBy('status')} type="button" className={`-ml-px relative inline-flex items-center px-4 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium ${groupBy === 'status' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>Status</button>
-                      </span>
+                    <div className="flex items-center flex-wrap gap-4">
+                      <div className="flex items-center">
+                        <span className="text-sm font-medium text-gray-700 mr-3">Group by:</span>
+                        <span className="relative z-0 inline-flex shadow-sm rounded-md">
+                          <button onClick={() => setGroupBy('')} type="button" className={`relative inline-flex items-center px-4 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium ${!groupBy ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>None</button>
+                          <button onClick={() => setGroupBy('type')} type="button" className={`-ml-px relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium ${groupBy === 'type' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>Type</button>
+                          <button onClick={() => setGroupBy('status')} type="button" className={`-ml-px relative inline-flex items-center px-4 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium ${groupBy === 'status' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-50'} focus:z-10 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500`}>Status</button>
+                        </span>
+                      </div>
+                      <button onClick={handleExport} disabled={isExporting} className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg className="-ml-1 mr-2 h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                        </svg>
+                        {isExporting ? 'Exporting...' : 'Export CSV'}
+                      </button>
                     </div>
                   </div>
                 </div>
