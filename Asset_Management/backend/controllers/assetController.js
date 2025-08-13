@@ -9,7 +9,7 @@ import { Parser } from 'json2csv';
 export const getAssets = async (req, res) => {
   try {
     const organizationId = req.user.organization;
-    const { search, page = 1, limit = 10 } = req.query; // limit=0 means fetch all
+    const { search, page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc' } = req.query; // limit=0 means fetch all
 
     const query = { organization: organizationId };
 
@@ -26,7 +26,13 @@ export const getAssets = async (req, res) => {
 
     const count = await Asset.countDocuments(query);
 
-    let assetsQuery = Asset.find(query).sort({ createdAt: -1 });
+    // Create a sort object for the Mongoose query
+    const sort = {};
+    if (sortBy) {
+      sort[sortBy] = sortOrder === 'desc' ? -1 : 1;
+    }
+
+    let assetsQuery = Asset.find(query).sort(sort);
 
     const parsedLimit = parseInt(limit, 10);
     const parsedPage = parseInt(page, 10);

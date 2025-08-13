@@ -21,6 +21,7 @@ const DashboardPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [groupBy, setGroupBy] = useState(''); // '' (none), 'type', or 'status'
+  const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' });
   const [refreshKey, setRefreshKey] = useState(0); // To trigger data refetch
   const navigate = useNavigate();
 
@@ -50,6 +51,8 @@ const DashboardPage = () => {
           page: currentPage,
           limit: 10,
           search: debouncedSearchTerm,
+          sortBy: sortConfig.key,
+          sortOrder: sortConfig.direction,
         };
         const response = await getAssets(listParams);
         setAssets(response.data.assets || []);
@@ -63,7 +66,7 @@ const DashboardPage = () => {
       }
     };
     fetchAssetList();
-  }, [currentPage, debouncedSearchTerm, refreshKey]);
+  }, [currentPage, debouncedSearchTerm, refreshKey, sortConfig]);
 
   // Effect for fetching overview data (for charts and stats cards)
   // This runs when the search term changes or when a manual refresh is triggered.
@@ -137,6 +140,15 @@ const DashboardPage = () => {
     if (page > 0 && page <= totalPages) {
       setCurrentPage(page);
     }
+  };
+
+  const handleSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+    setCurrentPage(1); // Reset to first page when sorting changes
   };
 
   const handleExport = async () => {
@@ -259,6 +271,8 @@ const DashboardPage = () => {
                     groupBy={groupBy}
                     onEdit={handleOpenModal}
                     onDelete={handleDeleteAsset}
+                    onSort={handleSort}
+                    sortConfig={sortConfig}
                   />
                 )}
                 {totalPages > 1 && (

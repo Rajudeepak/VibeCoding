@@ -35,21 +35,43 @@ const AssetCard = ({ asset, onEdit, onDelete }) => (
   </div>
 );
 
+// Icon to show sort direction
+const SortIcon = ({ direction }) => {
+  if (!direction) {
+    // Neutral icon for sortable columns that are not currently sorted
+    return <span className="text-gray-300">↕</span>;
+  }
+  return direction === 'asc' ? <span className="text-gray-800">▲</span> : <span className="text-gray-800">▼</span>;
+};
+
 // Table Header for desktop view
-const TableHeader = () => (
-  <thead className="bg-gray-100">
-    <tr>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asset Tag</th>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
-      <th scope="col" className="relative px-6 py-3">
-        <span className="sr-only">Actions</span>
-      </th>
-    </tr>
-  </thead>
-);
+const TableHeader = ({ onSort, sortConfig }) => {
+  const headers = [
+    { key: 'assetTag', label: 'Asset Tag' },
+    { key: 'type', label: 'Type' },
+    { key: 'model', label: 'Model' },
+    { key: 'status', label: 'Status' },
+    { key: 'assignedTo', label: 'Assigned To' },
+  ];
+
+  return (
+    <thead className="bg-gray-100">
+      <tr>
+        {headers.map(({ key, label }) => (
+          <th key={key} scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer select-none" onClick={() => onSort(key)}>
+            <div className="flex items-center">
+              {label}
+              <span className="ml-2"><SortIcon direction={sortConfig.key === key ? sortConfig.direction : null} /></span>
+            </div>
+          </th>
+        ))}
+        <th scope="col" className="relative px-6 py-3">
+          <span className="sr-only">Actions</span>
+        </th>
+      </tr>
+    </thead>
+  );
+};
 
 // Table Row for desktop view
 const TableRow = ({ asset, onEdit, onDelete }) => (
@@ -77,7 +99,7 @@ const TableRow = ({ asset, onEdit, onDelete }) => (
 );
 
 // Reusable component to render either cards or table rows
-const AssetDisplay = ({ assets, onEdit, onDelete }) => (
+const AssetDisplay = ({ assets, onEdit, onDelete, onSort, sortConfig }) => (
   <>
     {/* Mobile Card View */}
     <div className="md:hidden space-y-4">
@@ -89,7 +111,7 @@ const AssetDisplay = ({ assets, onEdit, onDelete }) => (
     {/* Desktop Table View */}
     <div className="hidden md:block">
       <table className="min-w-full divide-y divide-gray-200">
-        <TableHeader />
+        <TableHeader onSort={onSort} sortConfig={sortConfig} />
         <tbody className="bg-white divide-y divide-gray-200">
           {assets.map((asset) => (
             <TableRow key={asset._id} asset={asset} onEdit={onEdit} onDelete={onDelete} />
@@ -100,7 +122,7 @@ const AssetDisplay = ({ assets, onEdit, onDelete }) => (
   </>
 );
 
-const AssetList = ({ assets, groupBy, onEdit, onDelete }) => {
+const AssetList = ({ assets, groupBy, onEdit, onDelete, onSort, sortConfig }) => {
   if (!assets || assets.length === 0) {
     return <p className="p-6 text-center text-gray-500">No assets found.</p>;
   }
@@ -121,7 +143,7 @@ const AssetList = ({ assets, groupBy, onEdit, onDelete }) => {
           <div key={groupName} className="md:bg-white md:shadow-sm md:rounded-lg md:overflow-hidden">
             <h3 className="text-lg font-semibold px-4 py-2 md:p-4 md:border-b capitalize bg-gray-50 md:bg-transparent">{groupName} ({groupAssets.length})</h3>
             <div className="px-2 py-2 md:p-0">
-              <AssetDisplay assets={groupAssets} onEdit={onEdit} onDelete={onDelete} />
+              <AssetDisplay assets={groupAssets} onEdit={onEdit} onDelete={onDelete} onSort={onSort} sortConfig={sortConfig} />
             </div>
           </div>
         ))}
@@ -132,7 +154,7 @@ const AssetList = ({ assets, groupBy, onEdit, onDelete }) => {
   // Default flat list view
   return (
     <div className="px-2 py-2 md:p-0">
-      <AssetDisplay assets={assets} onEdit={onEdit} onDelete={onDelete} />
+      <AssetDisplay assets={assets} onEdit={onEdit} onDelete={onDelete} onSort={onSort} sortConfig={sortConfig} />
     </div>
   );
 };
