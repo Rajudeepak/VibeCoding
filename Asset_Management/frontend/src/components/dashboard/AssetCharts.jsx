@@ -5,6 +5,11 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearSca
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title);
 
 const AssetCharts = ({ assets }) => {
+  // Guard against the assets prop being undefined or not an array during initial render or data fetching.
+  if (!Array.isArray(assets)) {
+    return null; // Or you could return a loading skeleton/placeholder
+  }
+
   // Data for Status Doughnut Chart
   const statusCounts = assets.reduce((acc, asset) => {
     acc[asset.status] = (acc[asset.status] || 0) + 1;

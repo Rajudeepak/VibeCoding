@@ -4,16 +4,23 @@ import { getAssets, getStats, createAsset, updateAsset, deleteAsset } from '../s
 import AssetList from '../components/dashboard/AssetList';
 import AssetFormModal from '../components/dashboard/AssetFormModal';
 import SummaryCards from '../components/dashboard/SummaryCards';
+import Pagination from '../components/dashboard/Pagination';
 import AssetCharts from '../components/dashboard/AssetCharts';
 
 const DashboardPage = () => {
   const [assets, setAssets] = useState([]);
+  const [chartAssets, setChartAssets] = useState([]); // Separate state for charts
   const [stats, setStats] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [groupBy, setGroupBy] = useState(''); // '' (none), 'type', or 'status'
+  const [refreshKey, setRefreshKey] = useState(0); // To trigger data refetch
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -23,41 +30,67 @@ const DashboardPage = () => {
     }
   }, []);
 
-  const fetchData = useCallback(async () => {
-    try {
-      const params = {};
-      if (searchTerm) {
-        params.search = searchTerm;
-      }
-
-      // When searching, only update the assets list.
-      // Otherwise, fetch both assets and the total stats.
-      if (searchTerm) {
-        const assetsResponse = await getAssets(params);
-        setAssets(assetsResponse.data);
-      } else {
-        const [assetsResponse, statsResponse] = await Promise.all([
-          getAssets(params),
-          getStats(),
-        ]);
-        setAssets(assetsResponse.data);
-        setStats(statsResponse.data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch dashboard data:", err);
-    }
-  }, [searchTerm]); // Re-fetch when searchTerm changes
-
+  // Debounce search term to avoid making API calls on every keystroke
   useEffect(() => {
-    // Debounce the search input to avoid excessive API calls
     const delayDebounceFn = setTimeout(() => {
-      fetchData();
+      setDebouncedSearchTerm(searchTerm);
+      setCurrentPage(1); // Reset to first page on new search
     }, 300); // 300ms delay
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchTerm, fetchData]);
+    return () => clearTimeout(delayDebounceFn)
+  }, [searchTerm]);
 
+  // Effect for fetching the main, paginated asset list
+  useEffect(() => {
+    const fetchAssetList = async () => {
+      setIsLoading(true);
+      try {
+        const listParams = {
+          page: currentPage,
+          limit: 10,
+          search: debouncedSearchTerm,
+        };
+        const response = await getAssets(listParams);
+        setAssets(response.data.assets || []);
+        setTotalPages(response.data.totalPages || 1);
+      } catch (err) {
+        console.error("Failed to fetch asset list:", err);
+        setAssets([]);
+        setTotalPages(1);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchAssetList();
+  }, [currentPage, debouncedSearchTerm, refreshKey]);
 
+  // Effect for fetching overview data (for charts and stats cards)
+  // This runs when the search term changes or when a manual refresh is triggered.
+  useEffect(() => {
+    const fetchOverviewData = async () => {
+      try {
+        // For charts, we get all assets that match the current search term.
+        // limit=0 tells the backend to return all matching assets.
+        const overviewParams = {
+          limit: 0,
+          search: debouncedSearchTerm,
+        };
+
+        const [chartResponse, statsResponse] = await Promise.all([
+          getAssets(overviewParams),
+          getStats({ search: debouncedSearchTerm }),
+        ]);
+
+        setChartAssets(chartResponse.data.assets || []);
+        setStats(statsResponse.data);
+      } catch (err) {
+        console.error("Failed to fetch overview data:", err);
+        setChartAssets([]);
+        setStats(null);
+      }
+    };
+    fetchOverviewData();
+  }, [debouncedSearchTerm, refreshKey]);
 
   const handleLogout = () => {
     localStorage.removeItem('userInfo');
@@ -81,7 +114,7 @@ const DashboardPage = () => {
       } else {
         await createAsset(assetData);
       }
-      fetchData(); // Refresh all data
+      setRefreshKey(oldKey => oldKey + 1); // Trigger a refresh of all data
       handleCloseModal();
     } catch (error) {
       console.error('Failed to save asset:', error);
@@ -92,10 +125,16 @@ const DashboardPage = () => {
     if (window.confirm('Are you sure you want to delete this asset?')) {
       try {
         await deleteAsset(assetId);
-        fetchData(); // Refresh all data
+        setRefreshKey(oldKey => oldKey + 1); // Trigger a refresh of all data
       } catch (error) {
         console.error('Failed to delete asset:', error);
       }
+    }
+  };
+
+  const handlePageChange = (page) => {
+    if (page > 0 && page <= totalPages) {
+      setCurrentPage(page);
     }
   };
 
@@ -143,7 +182,7 @@ const DashboardPage = () => {
           <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <SummaryCards stats={stats} />
             <div className="mt-8">
-              <AssetCharts assets={assets} />
+              <AssetCharts assets={chartAssets} />
             </div>
             <div className="mt-8">
               <div className="bg-white shadow-sm sm:rounded-lg">
@@ -173,12 +212,25 @@ const DashboardPage = () => {
                     </div>
                   </div>
                 </div>
-                <AssetList
-                  assets={assets}
-                  groupBy={groupBy}
-                  onEdit={handleOpenModal}
-                  onDelete={handleDeleteAsset}
-                />
+                {isLoading ? (
+                  <div className="p-6 text-center text-gray-500">
+                    <p>Loading assets...</p>
+                  </div>
+                ) : (
+                  <AssetList
+                    assets={assets}
+                    groupBy={groupBy}
+                    onEdit={handleOpenModal}
+                    onDelete={handleDeleteAsset}
+                  />
+                )}
+                {totalPages > 1 && (
+                  <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={handlePageChange}
+                  />
+                )}
               </div>
             </div>
           </div>

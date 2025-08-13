@@ -1,41 +1,63 @@
 import Asset from '../models/Asset.js';
-import mongoose from 'mongoose';
 
-console.log('--- Loading assetController.js ---');
-
-// @desc    Get assets for the user's organization
-// @route   GET /api/assets
-// @access  Private
-const getAssets = async (req, res) => {
+/**
+ * @desc    Get all assets for an organization with pagination and search
+ * @route   GET /api/assets
+ * @access  Private
+ */
+export const getAssets = async (req, res) => {
   try {
-    // Base query to always filter by the user's organization
-    const query = { organization: req.user.organization };
+    const organizationId = req.user.organization;
+    const { search, page = 1, limit = 10 } = req.query; // limit=0 means fetch all
 
-    // If a search term is provided, add search conditions across multiple fields
-    if (req.query.search) {
-      const searchTerm = req.query.search;
+    const query = { organization: organizationId };
+
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
       query.$or = [
-        { assetTag: { $regex: searchTerm, $options: 'i' } }, // 'i' for case-insensitive
-        { type: { $regex: searchTerm, $options: 'i' } },
-        { model: { $regex: searchTerm, $options: 'i' } },
-        { status: { $regex: searchTerm, $options: 'i' } },
-        { assignedTo: { $regex: searchTerm, $options: 'i' } },
+        { assetTag: searchRegex },
+        { type: searchRegex },
+        { model: searchRegex },
+        { status: searchRegex },
+        { assignedTo: searchRegex },
       ];
     }
-    const assets = await Asset.find(query);
-    res.json(assets);
+
+    const count = await Asset.countDocuments(query);
+
+    let assetsQuery = Asset.find(query).sort({ createdAt: -1 });
+
+    const parsedLimit = parseInt(limit, 10);
+    const parsedPage = parseInt(page, 10);
+
+    // Only apply pagination if limit is a positive number
+    if (parsedLimit > 0) {
+      assetsQuery = assetsQuery.skip((parsedPage - 1) * parsedLimit).limit(parsedLimit);
+    }
+
+    const assets = await assetsQuery.exec();
+
+    res.json({
+      assets,
+      totalPages: parsedLimit > 0 ? Math.ceil(count / parsedLimit) : 1,
+      currentPage: parsedPage,
+      totalAssets: count,
+    });
   } catch (error) {
-    console.error('Error fetching assets:', error);
+    console.error(error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Create a new asset
-// @route   POST /api/assets
-// @access  Private
-const createAsset = async (req, res) => {
+/**
+ * @desc    Create a new asset
+ * @route   POST /api/assets
+ * @access  Private
+ */
+export const createAsset = async (req, res) => {
   try {
     const { assetTag, type, model, status, assignedTo, purchaseDate } = req.body;
+    const organizationId = req.user.organization;
 
     const asset = new Asset({
       assetTag,
@@ -44,7 +66,7 @@ const createAsset = async (req, res) => {
       status,
       assignedTo,
       purchaseDate,
-      organization: req.user.organization,
+      organization: organizationId,
     });
 
     const createdAsset = await asset.save();
@@ -55,32 +77,34 @@ const createAsset = async (req, res) => {
   }
 };
 
-// @desc    Update an asset
-// @route   PUT /api/assets/:id
-// @access  Private
-const updateAsset = async (req, res) => {
+/**
+ * @desc    Update an asset
+ * @route   PUT /api/assets/:id
+ * @access  Private
+ */
+export const updateAsset = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { assetTag, type, model, status, assignedTo, purchaseDate } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid asset ID' });
-    }
+    const asset = await Asset.findById(req.params.id);
 
-    const asset = await Asset.findById(id);
+    if (asset) {
+      // Check if the asset belongs to the user's organization
+      if (asset.organization.toString() !== req.user.organization.toString()) {
+        return res.status(401).json({ message: 'Not authorized' });
+      }
 
-    if (asset && asset.organization.toString() === req.user.organization.toString()) {
-      const { assetTag, type, model, status, assignedTo, purchaseDate } = req.body;
       asset.assetTag = assetTag || asset.assetTag;
       asset.type = type || asset.type;
       asset.model = model || asset.model;
       asset.status = status || asset.status;
-      asset.assignedTo = assignedTo; // Allow clearing this field
+      asset.assignedTo = assignedTo; // Allow clearing assignedTo
       asset.purchaseDate = purchaseDate || asset.purchaseDate;
 
       const updatedAsset = await asset.save();
       res.json(updatedAsset);
     } else {
-      res.status(404).json({ message: 'Asset not found or not authorized' });
+      res.status(404).json({ message: 'Asset not found' });
     }
   } catch (error) {
     console.error('Error updating asset:', error);
@@ -88,61 +112,64 @@ const updateAsset = async (req, res) => {
   }
 };
 
-// @desc    Delete an asset
-// @route   DELETE /api/assets/:id
-// @access  Private
-const deleteAsset = async (req, res) => {
+/**
+ * @desc    Delete an asset
+ * @route   DELETE /api/assets/:id
+ * @access  Private
+ */
+export const deleteAsset = async (req, res) => {
   try {
-    const { id } = req.params;
+    const asset = await Asset.findById(req.params.id);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid asset ID' });
+    if (asset) {
+      // Check if the asset belongs to the user's organization
+      if (asset.organization.toString() !== req.user.organization.toString()) {
+        return res.status(401).json({ message: 'Not authorized' });
+      }
+
+      await asset.deleteOne();
+      res.json({ message: 'Asset removed' });
+    } else {
+      res.status(404).json({ message: 'Asset not found' });
     }
-
-    const asset = await Asset.findOneAndDelete({
-      _id: id,
-      organization: req.user.organization,
-    });
-
-    // If no asset was found and deleted, it means it either didn't exist
-    // or the user was not authorized to delete it.
-    if (!asset) {
-      return res.status(404).json({ message: 'Asset not found or not authorized' });
-    }
-    res.json({ message: 'Asset removed' });
   } catch (error) {
     console.error('Error deleting asset:', error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
 
-// @desc    Get asset statistics for the user's organization
-// @route   GET /api/assets/stats
-// @access  Private
-const getAssetStats = async (req, res) => {
+/**
+ * @desc    Get asset statistics for an organization
+ * @route   GET /api/assets/stats
+ * @access  Private
+ */
+export const getAssetStats = async (req, res) => {
   try {
     const organizationId = req.user.organization;
+    const { search } = req.query;
 
-    const statsPromises = [
-      Asset.countDocuments({ organization: organizationId }),
-      Asset.countDocuments({ organization: organizationId, status: 'Assigned' }),
-      Asset.countDocuments({ organization: organizationId, status: 'In Stock' }),
-      Asset.countDocuments({ organization: organizationId, status: 'Needs Repair' }),
-    ];
+    const query = { organization: organizationId };
 
-    const [total, assigned, inStock, needsRepair] = await Promise.all(statsPromises);
+    // If there's a search term, apply it to the query for all stats
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
+      query.$or = [
+        { assetTag: searchRegex },
+        { type: searchRegex },
+        { model: searchRegex },
+        { status: searchRegex },
+        { assignedTo: searchRegex },
+      ];
+    }
+
+    const total = await Asset.countDocuments(query);
+    const assigned = await Asset.countDocuments({ ...query, status: 'Assigned' });
+    const inStock = await Asset.countDocuments({ ...query, status: 'In Stock' });
+    const needsRepair = await Asset.countDocuments({ ...query, status: 'Needs Repair' });
 
     res.json({ total, assigned, inStock, needsRepair });
   } catch (error) {
-    console.error('Error fetching asset stats:', error);
+    console.error('Error getting stats:', error);
     res.status(500).json({ message: 'Server Error' });
   }
-};
-
-export {
-  getAssets,
-  createAsset,
-  updateAsset,
-  deleteAsset,
-  getAssetStats,
 };
