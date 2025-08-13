@@ -28,7 +28,7 @@ apiClient.interceptors.request.use(
 // --- Asset Management Functions ---
 // These are now protected and require a valid token.
 export const getAssets = (params) => apiClient.get('/assets', { params });
-export const getStats = () => apiClient.get('/assets/stats');
+export const getStats = (params) => apiClient.get('/assets/stats', { params });
 export const createAsset = (asset) => apiClient.post('/assets', asset);
 export const updateAsset = (id, asset) => apiClient.put(`/assets/${id}`, asset);
 export const deleteAsset = (id) => apiClient.delete(`/assets/${id}`);

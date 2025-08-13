@@ -72,13 +72,13 @@ const AssetCharts = ({ assets }) => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white p-6 rounded-lg shadow-lg">
+      <div className="bg-white p-6 rounded-lg shadow-sm">
         <h3 className="text-lg font-semibold text-gray-700 mb-4">Assets by Status</h3>
         <div className="h-64">
           <Doughnut data={statusData} options={doughnutOptions} />
         </div>
       </div>
-      <div className="bg-white p-6 rounded-lg shadow-lg">
+      <div className="bg-white p-6 rounded-lg shadow-sm">
         <h3 className="text-lg font-semibold text-gray-700 mb-4">Assets by Type</h3>
         <div className="h-64">
           <Bar data={typeData} options={barOptions} />

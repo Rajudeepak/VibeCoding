@@ -1,7 +1,7 @@
 import React from 'react';
 
 const Card = ({ title, value, icon, color }) => (
-  <div className="bg-white p-6 rounded-lg shadow-md flex items-center">
+  <div className="bg-white p-6 rounded-lg shadow-sm flex items-center">
     <div className={`${color} text-white p-3 rounded-full mr-4`}>
       {icon}
     </div>
@@ -18,7 +18,7 @@ const SummaryCards = ({ stats }) => {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
         {[...Array(4)].map((_, i) => (
-          <div key={i} className="bg-white p-6 rounded-lg shadow-md animate-pulse">
+          <div key={i} className="bg-white p-6 rounded-lg shadow-sm animate-pulse">
             <div className="h-4 bg-gray-200 rounded w-1/4 mb-2"></div>
             <div className="h-8 bg-gray-300 rounded w-1/2"></div>
           </div>

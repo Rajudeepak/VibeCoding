@@ -1,14 +1,13 @@
 import React from 'react';
 
 const TableHeader = () => (
-  <thead className="bg-gray-50">
+  <thead className="bg-gray-100">
     <tr>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asset Tag</th>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-      <th scope="col" className="px-6 py-3 t
-      ext-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
+      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
       <th scope="col" className="relative px-6 py-3">
         <span className="sr-only">Actions</span>
       </th>
@@ -17,7 +16,7 @@ const TableHeader = () => (
 );
 
 const TableRow = ({ asset, onEdit, onDelete }) => (
-  <tr key={asset._id}>
+  <tr key={asset._id} className="hover:bg-gray-50">
     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{asset.assetTag}</td>
     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{asset.type}</td>
     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{asset.model}</td>
@@ -25,13 +24,15 @@ const TableRow = ({ asset, onEdit, onDelete }) => (
       <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
         asset.status === 'Assigned' ? 'bg-green-100 text-green-800' :
         asset.status === 'In Stock' ? 'bg-blue-100 text-blue-800' :
-        'bg-yellow-100 text-yellow-800'
+        asset.status === 'Needs Repair' ? 'bg-yellow-100 text-yellow-800' :
+        asset.status === 'Decommissioned' ? 'bg-gray-100 text-gray-800' :
+        'bg-pink-100 text-pink-800'
       }`}>
         {asset.status}
       </span>
     </td>
     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{asset.assignedTo || 'N/A'}</td>
-    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-4">
       <button onClick={() => onEdit(asset)} className="text-indigo-600 hover:text-indigo-900">Edit</button>
       <button onClick={() => onDelete(asset._id)} className="text-red-600 hover:text-red-900">Delete</button>
     </td>
@@ -56,7 +57,7 @@ const AssetList = ({ assets, groupBy, onEdit, onDelete }) => {
     return (
       <div className="space-y-8">
         {Object.entries(groupedAssets).map(([groupName, groupAssets]) => (
-          <div key={groupName} className="bg-white shadow-md rounded-lg overflow-hidden">
+          <div key={groupName} className="bg-white shadow-sm rounded-lg overflow-hidden">
             <h3 className="text-lg font-semibold p-4 border-b capitalize">{groupName} ({groupAssets.length})</h3>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
@@ -76,18 +77,15 @@ const AssetList = ({ assets, groupBy, onEdit, onDelete }) => {
 
   // Default flat list view
   return (
-    <div className="bg-white shadow-md rounded-lg overflow-hidden">
-      <h3 className="text-lg font-semibold p-4 border-b">All Assets ({assets.length})</h3>
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <TableHeader />
-          <tbody className="bg-white divide-y divide-gray-200">
-            {assets.map((asset) => (
-              <TableRow key={asset._id} asset={asset} onEdit={onEdit} onDelete={onDelete} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="overflow-x-auto">
+      <table className="min-w-full divide-y divide-gray-200">
+        <TableHeader />
+        <tbody className="bg-white divide-y divide-gray-200">
+          {assets.map((asset) => (
+            <TableRow key={asset._id} asset={asset} onEdit={onEdit} onDelete={onDelete} />
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 };
