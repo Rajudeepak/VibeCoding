@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Create an Axios instance configured to communicate with the backend API.
 const apiClient = axios.create({
-  baseURL: 'http://localhost:3001/api', // The base URL for all API requests
+  baseURL: 'https://cts-vibeappau5102-2.azurewebsites.net/api', // The base URL for all API requests
   headers: {
     'Content-Type': 'application/json',
   },
